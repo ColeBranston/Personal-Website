@@ -2,7 +2,7 @@
 
 ## Main Docker Run Command: 
 
-`docker run -d  -p 3000:3000 --name personal_website_container personal_website_image`
+`docker run -d -p 3000:3000 --restart unless-stopped --name personal_website_container personal_website_image`
 
 
 
