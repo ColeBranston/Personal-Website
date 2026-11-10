@@ -1,10 +1,13 @@
-from node:20-alpine
+FROM node:20-alpine
 
-copy . .
+WORKDIR /app
 
-run npm ci
-run npm run build
+# .env is copied in with the source; Next.js reads it at runtime.
+COPY . .
 
-cmd "npm run start"
+RUN npm ci
+RUN npm run build
 
-expose 3000
+EXPOSE 3000
+
+ENTRYPOINT ["npm", "run", "start"]
