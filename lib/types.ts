@@ -48,6 +48,14 @@ export interface Project {
   name: string;
   type: string;
   link?: string;
+  /**
+   * Set to true when `link` points at a private GitHub repo. Visitors can't
+   * open it, so the commit graph/history is hidden and links go to
+   * `live_site` instead. Omitted or false means public.
+   */
+  private?: boolean;
+  /** Optional URL of the deployed project. */
+  live_site?: string;
   /** Optional explicit cover image (any URL, including a github.com/.../blob/... link). */
   cover_image?: string;
   description: string;

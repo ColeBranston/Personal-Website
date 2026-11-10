@@ -1,9 +1,9 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ArrowUpRight, Github } from "lucide-react";
+import { ArrowUpRight, Github, Globe, Lock } from "lucide-react";
 import type { Project } from "@/lib/types";
-import { normalizeImageUrl, parseRepoLink } from "@/lib/repo";
+import { resolveProjectLinks } from "@/lib/repo";
 
 export default function ProjectCard({
   project,
@@ -12,14 +12,9 @@ export default function ProjectCard({
   project: Project;
   onOpen: () => void;
 }) {
-  const parsed = project.link ? parseRepoLink(project.link) : null;
-  const ogImage = parsed
-    ? `https://opengraph.githubassets.com/1/${parsed.owner}/${parsed.name}`
-    : null;
-  // An explicit cover_image from config always wins over the generic GitHub
-  // repo-preview image; a github.com/.../blob/... link gets rewritten to the
-  // raw file URL automatically since blob pages serve HTML, not image bytes.
-  const coverImage = project.cover_image ? normalizeImageUrl(project.cover_image) : ogImage;
+  const { isPrivate, repoUrl, liveUrl, coverImage } = resolveProjectLinks(project);
+  const iconClass =
+    "shrink-0 text-term-muted transition-colors duration-300 group-hover:text-accent-bright group-hover:drop-shadow-[0_0_6px_rgba(168,85,247,0.7)]";
 
   return (
     <motion.button
@@ -81,11 +76,20 @@ export default function ProjectCard({
               ))}
             </div>
           )}
-          {parsed && (
-            <Github
-              size={16}
-              className="ml-auto shrink-0 text-term-muted transition-colors duration-300 group-hover:text-accent-bright group-hover:drop-shadow-[0_0_6px_rgba(168,85,247,0.7)]"
-            />
+          {(isPrivate || repoUrl || liveUrl) && (
+            <div className="ml-auto flex items-center gap-2.5">
+              {isPrivate && (
+                <span title="Private repository">
+                  <Lock size={15} className={iconClass} />
+                </span>
+              )}
+              {repoUrl && <Github size={16} className={iconClass} />}
+              {liveUrl && (
+                <span title="Live site">
+                  <Globe size={16} className={iconClass} />
+                </span>
+              )}
+            </div>
           )}
         </div>
       </div>

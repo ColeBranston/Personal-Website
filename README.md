@@ -67,7 +67,35 @@ new work experience, projects, or skills show up on the site within
 `CONFIG_CACHE_TTL` seconds, no redeploy required. To add a project's commit
 graph and history, just include a `link` field pointing at its public GitHub
 repo; the commit graph and commit list are generated automatically from that
-link.
+link. For a private repo, see [Private repos and live sites](#private-repos-and-live-sites).
+
+### Private repos and live sites
+
+Projects are treated as public unless they set `"private": true`. For a
+private project:
+
+- the description, features, technologies and metrics still show as usual;
+- the commit graph and commit list are hidden, and `/api/commits` refuses
+  to return data for that repo even if `TOKEN` has access to it;
+- the GitHub "Repo" button is replaced by a "Live site" button pointing at
+  `live_site`, and the card shows a lock icon instead of the GitHub icon.
+
+Any project, public or private, can set `live_site` to the deployed URL;
+public projects then show both the Repo and Live site buttons.
+
+```json
+{
+  "name": "ProgressX",
+  "link": "https://github.com/ColeBranston/ProgressX",
+  "private": true,
+  "live_site": "https://progressx.ca",
+  "cover_image": "https://example.com/progressx-cover.png"
+}
+```
+
+A private repo's files can't be loaded by visitors, so its `cover_image`
+must be hosted somewhere public, not inside that private repo. A private
+project with no `cover_image` shows no image.
 
 ### Project cover images
 

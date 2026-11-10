@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { ExternalLink, Github, X } from "lucide-react";
+import { ExternalLink, Github, Globe, Lock, X } from "lucide-react";
 import type { Project, RepoCommitData } from "@/lib/types";
-import { normalizeImageUrl, parseRepoLink } from "@/lib/repo";
+import { resolveProjectLinks } from "@/lib/repo";
 import CommitGraph from "./CommitGraph";
 import CommitList from "./CommitList";
 
@@ -15,11 +15,9 @@ export default function ProjectModal({
   project: Project;
   onClose: () => void;
 }) {
-  const parsed = project.link ? parseRepoLink(project.link) : null;
-  const ogImage = parsed
-    ? `https://opengraph.githubassets.com/1/${parsed.owner}/${parsed.name}`
-    : null;
-  const coverImage = project.cover_image ? normalizeImageUrl(project.cover_image) : ogImage;
+  // Private repos come back with repoUrl = null, which skips the commit
+  // fetch/graph below and swaps the Repo button for the live site.
+  const { isPrivate, repoUrl, liveUrl, coverImage } = resolveProjectLinks(project);
 
   const [commitData, setCommitData] = useState<RepoCommitData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -33,13 +31,13 @@ export default function ProjectModal({
   }, []);
 
   useEffect(() => {
-    if (!project.link) return;
+    if (!repoUrl) return;
     let cancelled = false;
     setLoading(true);
     setError(null);
     setCommitData(null);
 
-    const repoParam = encodeURIComponent(project.link);
+    const repoParam = encodeURIComponent(repoUrl);
 
     fetch(`/api/commits?repo=${repoParam}`)
       .then(async (res) => {
@@ -74,7 +72,7 @@ export default function ProjectModal({
     return () => {
       cancelled = true;
     };
-  }, [project.link]);
+  }, [repoUrl]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -115,20 +113,42 @@ export default function ProjectModal({
         )}
 
         <div className="max-h-[60vh] overflow-y-auto p-6 sm:p-8">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+          {/* Without a cover image the close button sits over this row, so leave room for it. */}
+          <div
+            className={`flex flex-wrap items-start justify-between gap-3 ${coverImage ? "" : "pr-10"}`}
+          >
             <div>
               <h3 className="text-2xl font-bold text-white">{project.name}</h3>
               <p className="font-mono text-sm text-accent-bright">{project.type}</p>
             </div>
-            {project.link && (
-              <a
-                href={project.link}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-2 rounded-md border border-bg-border px-3 py-1.5 font-mono text-xs text-term-muted hover:border-accent hover:text-accent-bright"
-              >
-                <Github size={14} /> Repo <ExternalLink size={12} />
-              </a>
+            {(isPrivate || repoUrl || liveUrl) && (
+              <div className="flex flex-wrap items-center gap-2">
+                {isPrivate && (
+                  <span className="flex items-center gap-1.5 rounded-md border border-bg-border px-3 py-1.5 font-mono text-xs text-term-muted">
+                    <Lock size={12} /> Private repo
+                  </span>
+                )}
+                {repoUrl && (
+                  <a
+                    href={repoUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-2 rounded-md border border-bg-border px-3 py-1.5 font-mono text-xs text-term-muted hover:border-accent hover:text-accent-bright"
+                  >
+                    <Github size={14} /> Repo <ExternalLink size={12} />
+                  </a>
+                )}
+                {liveUrl && (
+                  <a
+                    href={liveUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-2 rounded-md border border-bg-border px-3 py-1.5 font-mono text-xs text-term-muted hover:border-accent hover:text-accent-bright"
+                  >
+                    <Globe size={14} /> Live site <ExternalLink size={12} />
+                  </a>
+                )}
+              </div>
             )}
           </div>
 
@@ -171,7 +191,7 @@ export default function ProjectModal({
             </div>
           )}
 
-          {project.link && (
+          {repoUrl && (
             <div className="mt-8 border-t border-bg-border pt-6">
               <p className="font-mono text-xs uppercase tracking-wide text-term-muted">
                 Commit activity
