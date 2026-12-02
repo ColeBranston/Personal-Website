@@ -18,6 +18,7 @@ export default function ProjectCard({
 
   return (
     <motion.button
+      data-project-card
       onClick={onOpen}
       initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}

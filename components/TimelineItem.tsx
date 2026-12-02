@@ -31,7 +31,7 @@ export default function TimelineItem({
           transform (used below for the scale animation) can't clobber the
           centering translate; inline styles always beat CSS classes for the
           same property, and motion.div writes transform inline. */}
-      <div className="absolute left-4 top-1/2 z-10 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 md:left-1/2">
+      <div data-tl-dot className="absolute left-4 top-1/2 z-10 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 md:left-1/2">
         <motion.div
           initial={{ scale: 0, opacity: 0 }}
           whileInView={{ scale: 1, opacity: 1 }}
@@ -45,11 +45,16 @@ export default function TimelineItem({
       <div className={`hidden md:block ${isRight ? "order-1" : "order-2"}`} />
 
       <motion.div
+        data-tl-card
+        data-tl-color={color}
         initial={{ opacity: 0, y: 30, scale: 0.94 }}
         whileInView={{ opacity: 1, y: 0, scale: 1 }}
         viewport={{ once: true, amount: 0.3 }}
         transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
         style={{
+          // Idle border, used when the particle "paper" photographs the page
+          // (the live glow is then drawn on top, driven by the paper's scroll).
+          ["--tl-idle" as string]: withAlpha(color, 0.35),
           borderColor: withAlpha(color, isActive ? 0.9 : 0.35),
           boxShadow: isActive
             ? `0 8px 32px rgba(0,0,0,0.45), 0 0 0 1px ${withAlpha(color, 0.5)}, 0 0 40px ${withAlpha(

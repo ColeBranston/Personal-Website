@@ -1,11 +1,11 @@
 import { getSiteConfig } from "@/lib/config";
-import Nav from "@/components/Nav";
 import Hero from "@/components/Hero";
 import AboutMe from "@/components/AboutMe";
 import Timeline from "@/components/Timeline";
 import Projects from "@/components/Projects";
 import Skills from "@/components/Skills";
 import Footer from "@/components/Footer";
+import PageDeck from "@/components/PageDeck";
 
 // Freshness is handled by our own Redis-backed cache in lib/config.ts, so
 // this page always renders dynamically and just asks the cache layer for
@@ -34,13 +34,28 @@ export default async function Home() {
 
   return (
     <main>
-      <Nav name={config.personal.name} />
-      <Hero personal={config.personal} education={config.education} currentRole={currentRole} />
-      <AboutMe name={config.personal.name} />
-      <Timeline experience={config.work_experience} />
-      <Projects projects={config.projects} />
-      <Skills skills={config.skills} education={config.education} />
-      <Footer personal={config.personal} />
+      <PageDeck
+        brand={{
+          name: config.personal.name,
+          role: currentRole ? `${currentRole.title} · ${currentRole.company}` : "Software Engineer",
+          email: config.personal.email,
+          linkedin: config.personal.linkedin,
+          github: config.personal.github || "https://github.com/ColeBranston",
+        }}
+        // One frame per section; scrolling past the end of a frame flows into the next.
+        pages={[
+          {
+            key: "intro",
+            label: "intro",
+            content: <Hero personal={config.personal} education={config.education} currentRole={currentRole} />,
+          },
+          { key: "about", label: "about", content: <AboutMe name={config.personal.name} /> },
+          { key: "experience", label: "experience", content: <Timeline experience={config.work_experience} /> },
+          { key: "projects", label: "projects", content: <Projects projects={config.projects} /> },
+          { key: "skills", label: "skills", content: <Skills skills={config.skills} education={config.education} /> },
+          { key: "contact", label: "contact", content: <Footer personal={config.personal} /> },
+        ]}
+      />
     </main>
   );
 }

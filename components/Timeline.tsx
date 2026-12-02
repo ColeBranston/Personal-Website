@@ -47,11 +47,12 @@ export default function Timeline({ experience }: { experience: WorkExperience[] 
       <div className="container-page">
         <SectionHeading eyebrow="$ git log --oneline" title="Work Experience" />
 
-        <div ref={containerRef} className="relative mt-16">
+        <div ref={containerRef} data-tl className="relative mt-16">
           {/* Track */}
-          <div className="absolute left-4 top-0 h-full w-0.5 -translate-x-1/2 bg-bg-border md:left-1/2" />
+          <div data-tl-track className="absolute left-4 top-0 h-full w-0.5 -translate-x-1/2 bg-bg-border md:left-1/2" />
           {/* Progress fill */}
           <motion.div
+            data-tl-fill
             style={{
               height: lineHeight,
               backgroundColor: activeColor,

@@ -27,7 +27,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body className="bg-bg font-sans antialiased selection:bg-accent/30">
-        <div className="pointer-events-none fixed inset-0 -z-10 bg-grid-pattern bg-[size:42px_42px] [mask-image:radial-gradient(ellipse_80%_60%_at_50%_0%,black_40%,transparent_100%)]" />
         {children}
       </body>
     </html>

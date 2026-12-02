@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence } from "framer-motion";
 import type { Project } from "@/lib/types";
 import ProjectCard from "./ProjectCard";
@@ -26,9 +27,15 @@ export default function Projects({ projects }: { projects: Project[] }) {
         </div>
       </div>
 
-      <AnimatePresence>
-        {selected && <ProjectModal project={selected} onClose={() => setSelected(null)} />}
-      </AnimatePresence>
+      {/* Portaled to <body>: the section itself may live inside a 3D-transformed,
+          invisible layer (the particle "paper"), which would trap a fixed modal. */}
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {selected && <ProjectModal project={selected} onClose={() => setSelected(null)} />}
+          </AnimatePresence>,
+          document.body
+        )}
     </section>
   );
 }

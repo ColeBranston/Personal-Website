@@ -71,3 +71,239 @@ body {
   padding-left: 1.5rem;
   padding-right: 1.5rem;
 }
+
+/* ---------- Gather-style deck ---------- */
+
+.deck-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 1px;
+  background: rgba(236, 236, 232, 0.25);
+  cursor: pointer;
+}
+.deck-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: #ecece8;
+}
+.deck-range::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border: 0;
+  border-radius: 9999px;
+  background: #ecece8;
+}
+
+/* While a page is photographed into particles, draw the timeline at rest:
+   no progress fill and no active glow. The paper adds those back live. */
+/* Making an off-screen page visible to photograph it re-triggers its
+   framer-motion entrances, which would be caught half-faded. Pin every
+   animated element (framer writes inline opacity/transform) to its final
+   state for the capture; !important beats the inline animation values. */
+.paper-capturing [style*="opacity"] {
+  opacity: 1 !important;
+}
+.paper-capturing [style*="transform"] {
+  transform: none !important;
+}
+.paper-capturing [data-tl-fill] {
+  display: none !important;
+}
+.paper-capturing [data-tl-card] {
+  border-color: var(--tl-idle) !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45) !important;
+  transition: none !important;
+}
+
+/* "Click & drag to tilt" hint: the hand mimes a little drag. */
+@keyframes paper-hint-drag {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0deg);
+  }
+  30% {
+    transform: translateX(-4px) rotate(-8deg);
+  }
+  60% {
+    transform: translateX(5px) rotate(6deg);
+  }
+}
+.paper-hint-hand {
+  animation: paper-hint-drag 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .paper-hint-hand {
+    animation: none;
+  }
+}
+
+/* First-load hint: a soft violet pulse around the pill and a light sweeping
+   across the lettering, to catch the eye before it settles into the corner. */
+@keyframes paper-hint-pulse {
+  0% {
+    box-shadow: 0 0 24px rgba(168, 85, 247, 0.35), 0 0 0 0 rgba(168, 85, 247, 0.5);
+  }
+  70% {
+    box-shadow: 0 0 24px rgba(168, 85, 247, 0.35), 0 0 0 16px rgba(168, 85, 247, 0);
+  }
+  100% {
+    box-shadow: 0 0 24px rgba(168, 85, 247, 0.35), 0 0 0 0 rgba(168, 85, 247, 0);
+  }
+}
+.paper-hint-pulse {
+  animation: paper-hint-pulse 1.8s ease-out infinite;
+}
+@keyframes paper-hint-shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+.paper-hint-shimmer {
+  background: linear-gradient(100deg, #c4b5fd 0%, #ffffff 40%, #c4b5fd 60%, #c4b5fd 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: paper-hint-shimmer 2.2s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .paper-hint-pulse,
+  .paper-hint-shimmer {
+    animation: none;
+  }
+}
+
+/* Top-left instructions: a violet pulse sweeps through the lettering, with a
+   glow that swells as it passes. Base colour is brighter than the other
+   status lines so the how-to stands out even between pulses. */
+@keyframes paper-instructions-pulse {
+  0% {
+    background-position: 100% 0;
+    filter: drop-shadow(0 0 0 rgba(168, 85, 247, 0));
+  }
+  50% {
+    filter: drop-shadow(0 0 6px rgba(168, 85, 247, 0.7));
+  }
+  100% {
+    background-position: 0% 0;
+    filter: drop-shadow(0 0 0 rgba(168, 85, 247, 0));
+  }
+}
+.paper-instructions {
+  width: fit-content;
+  text-shadow: none; /* a text-shadow would paint over the clipped gradient */
+  background: linear-gradient(
+    90deg,
+    #b4b4bc 0%,
+    #b4b4bc 36%,
+    #c4b5fd 43%,
+    #a855f7 50%,
+    #c4b5fd 57%,
+    #b4b4bc 64%,
+    #b4b4bc 100%
+  );
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: paper-instructions-pulse 2.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .paper-instructions {
+    animation: none;
+    background: none;
+    color: #c4b5fd;
+  }
+}
+
+/* Hovering a link or button on the paper shows the real element, with its
+   real :hover styles, exactly over its particles (the engine hides those
+   underneath). The rest of the page stays invisible, and the element's
+   ancestors are shown without their own paint so nothing else doubles up. */
+[data-page].paper-ghosting {
+  opacity: 1 !important;
+  transition: none !important;
+}
+.paper-ghosting * {
+  opacity: 0 !important;
+}
+.paper-ghosting [data-paper-path] {
+  opacity: 1 !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.paper-ghosting [data-paper-live],
+.paper-ghosting [data-paper-live] * {
+  opacity: 1 !important;
+}
+
+/* Instructions intro (every load): decodes in wide and blurred, snaps into
+   place with a violet glow and a small pop, and an underline sweeps across,
+   before handing over to the steady .paper-instructions pulse. */
+@keyframes paper-instr-intro {
+  0% {
+    opacity: 0;
+    letter-spacing: 0.9em;
+    filter: blur(3px);
+    transform: scale(1);
+  }
+  25% {
+    opacity: 1;
+    filter: blur(0);
+  }
+  55% {
+    letter-spacing: 0.3em;
+    transform: scale(1.12);
+  }
+  70% {
+    transform: scale(1);
+  }
+  100% {
+    letter-spacing: 0.3em;
+    transform: scale(1);
+  }
+}
+@keyframes paper-instr-underline {
+  0%,
+  45% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  80% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+.paper-instructions-intro {
+  position: relative;
+  width: fit-content;
+  transform-origin: left center;
+  color: #e9d5ff;
+  text-shadow: 0 0 8px rgba(168, 85, 247, 0.95), 0 0 20px rgba(168, 85, 247, 0.6);
+  animation: paper-instr-intro 1.9s ease-out both;
+}
+.paper-instructions-intro::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #a855f7, #c4b5fd, transparent);
+  box-shadow: 0 0 6px rgba(168, 85, 247, 0.9);
+  transform-origin: left center;
+  animation: paper-instr-underline 1.9s ease-out both;
+}
