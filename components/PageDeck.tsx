@@ -11,7 +11,9 @@ import {
   type Reveal,
   type ViewState,
 } from "@/lib/paper/engine";
-import { rasterizePage } from "@/lib/paper/rasterize";
+import { rasterizePage, type PaperPoints } from "@/lib/paper/rasterize";
+import { cacheGet, cacheKeepOnly, cachePut, pageSignature } from "@/lib/paper/cache";
+import { ABOUT_ME_ASCII } from "@/lib/aboutArt";
 import PaperInstructions from "./PaperInstructions";
 import { withAlpha } from "@/lib/color";
 
@@ -364,9 +366,15 @@ export default function PageDeck({ pages, brand }: { pages: DeckPage[]; brand: D
     const engine = engineRef.current;
     if (!engine) return;
     let cancelled = false;
+    const startedAt = performance.now();
     (async () => {
       await (document.fonts?.ready ?? Promise.resolve());
-      await new Promise((r) => setTimeout(r, 700)); // let entrance animations land
+      // The pages only get the window's width a render after mount; measuring,
+      // keying or photographing before that would use the initial layout.
+      for (let t = 0; t < 60 && pageEls.current.some((el) => el && el.offsetWidth !== engine.paperWidth); t++) {
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      if (cancelled) return;
       pageEls.current.forEach((el, i) => {
         if (el) engine.heights[i] = el.offsetHeight;
       });
@@ -385,23 +393,105 @@ export default function PageDeck({ pages, brand }: { pages: DeckPage[]; brand: D
         engine.reveals.set(g.page, regions);
       }
 
-      const order = [pageRef.current, ...pages.map((_, i) => i).filter((i) => i !== pageRef.current)];
-      for (const i of order) {
+      const n = pages.length;
+      const done = new Set<number>();
+      const keys: (string | null)[] = new Array(n).fill(null);
+      // Off-screen pages wait until this time, so the first page's swarm-in
+      // and the instructions intro play without hitches.
+      let settleUntil = 0;
+      const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+      const finish = (i: number, pts: PaperPoints) => {
+        engine.setPage(i, pts);
+        done.add(i);
+        setCounts((c) => {
+          const next = [...c];
+          next[i] = pts.count;
+          return next;
+        });
+        if (i === pageRef.current) {
+          setMode("particles");
+          if (!readyOnceRef.current) {
+            readyOnceRef.current = true;
+            setStatus(INSTRUCTIONS);
+            settleUntil = performance.now() + 2600;
+          }
+        }
+      };
+
+      const keyFor = (i: number) => {
         const el = pageEls.current[i];
-        if (cancelled || !el) return;
+        return el ? (keys[i] = pageSignature(el)) : null;
+      };
+
+      // The About portrait plays a short ASCII scramble right after load that
+      // always ends on its fixed art (it also starts on it). Don't photograph
+      // it mid-scramble: give the scramble time to start (1.2s from load),
+      // then wait (up to 3s) until the final art shows. Returns false if it
+      // never did, in which case the photo is used but not cached.
+      const scrambleDone = async (el: HTMLElement) => {
+        const pre = el.querySelector("pre");
+        if (!pre) return true;
+        const early = startedAt + 1200 - performance.now();
+        if (early > 0) await sleep(early);
+        for (let k = 0; k < 30 && !cancelled; k++) {
+          if (pre.textContent === ABOUT_ME_ASCII) return true;
+          await sleep(100);
+        }
+        return pre.textContent === ABOUT_ME_ASCII;
+      };
+
+      // The unfinished page nearest the one being looked at (itself first).
+      const nextNeeded = () => {
+        const c = pageRef.current;
+        if (!done.has(c)) return c;
+        for (let d = 1; d < n; d++)
+          for (const j of [c + d, c - d]) if (j >= 0 && j < n && !done.has(j)) return j;
+        return -1;
+      };
+
+      // Pages in order of need: the one on screen first, then nearest first.
+      // Each one is first looked up in the cache (converted on an earlier
+      // visit: no photographing, no waiting). A miss is photographed: the
+      // page on screen straight away; off-screen ones only after the opening
+      // animations, one per idle moment. A page turned to meanwhile jumps the queue.
+      const triedCache = new Set<number>();
+      while (!cancelled) {
+        let i = nextNeeded();
+        if (i < 0) break;
+        if (!triedCache.has(i)) {
+          triedCache.add(i);
+          const key = keyFor(i);
+          const hit = key ? await cacheGet(key) : null;
+          if (cancelled) return;
+          if (hit) {
+            finish(i, hit);
+            continue;
+          }
+        }
+        if (i !== pageRef.current) {
+          while (!cancelled && performance.now() < settleUntil && done.has(pageRef.current)) await sleep(100);
+          await new Promise<void>((r) =>
+            "requestIdleCallback" in window ? window.requestIdleCallback(() => r(), { timeout: 400 }) : setTimeout(r, 50)
+          );
+          if (cancelled) return;
+          if (nextNeeded() !== i) continue; // they turned to another unfinished page
+        }
+        const el = pageEls.current[i];
+        if (!el) return;
         // Only narrate the first build; re-folds after a resize keep the
         // instructions up (and don't replay their intro).
         if (!readyOnceRef.current) setStatus(`folding page ${pad(i)} into particles`);
         try {
+          let clean = await scrambleDone(el);
+          if (cancelled) return;
           const pts = await rasterizePage(el);
           if (cancelled) return;
-          engine.setPage(i, pts);
-          setCounts((c) => {
-            const n = [...c];
-            n[i] = pts.count;
-            return n;
-          });
-          if (i === pageRef.current) setMode("particles");
+          const pre = el.querySelector("pre");
+          if (pre && pre.textContent !== ABOUT_ME_ASCII) clean = false; // changed during the photo
+          finish(i, pts);
+          const key = keys[i];
+          if (key && clean) void cachePut(key, pts);
         } catch (err) {
           console.error("[paper] could not turn the page into particles:", err);
           if (!cancelled) {
@@ -414,8 +504,12 @@ export default function PageDeck({ pages, brand }: { pages: DeckPage[]; brand: D
         }
       }
       if (!cancelled) {
-        readyOnceRef.current = true;
-        setStatus(INSTRUCTIONS);
+        // Keep just these pages in the cache; older versions are dropped.
+        void cacheKeepOnly(keys.filter((k): k is string => Boolean(k)));
+        if (!readyOnceRef.current) {
+          readyOnceRef.current = true;
+          setStatus(INSTRUCTIONS);
+        }
       }
     })();
     return () => {
